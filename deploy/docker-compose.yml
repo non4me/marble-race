@@ -1,0 +1,41 @@
+# Local / single-host compose for the marble-race demo.
+#
+# Local smoke test:
+#   docker compose -f deploy/docker-compose.yml up --build
+#   open http://localhost:8080
+#
+# On Castle the service additionally joins the shared `web` network and carries
+# Traefik labels (see deploy/traefik-labels.yml) so it is published behind
+# Cloudflare. See deploy/README.md.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: marble
+      POSTGRES_PASSWORD: marble
+      POSTGRES_DB: marble
+    volumes:
+      - marble-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marble -d marble"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  marbled:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://marble:marble@postgres:5432/marble?sslmode=disable"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  marble-pg:

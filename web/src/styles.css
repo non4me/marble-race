@@ -1,0 +1,1077 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --panel: #131c2e;
+  --panel-2: #1b2740;
+  --line: #2a3650;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --good: #22c55e;
+  --bad: #ef4444;
+  --warn: #facc15;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.app-header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.tagline {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tabs {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.tabs button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.tabs button.active {
+  background: var(--accent);
+  color: #06121f;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+/* Verify page */
+.verify {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  max-width: 760px;
+}
+.verify h2 {
+  margin: 0 0 8px;
+}
+.verify-intro {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.verify-intro code {
+  background: var(--panel-2);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.verify-wait {
+  color: var(--muted);
+}
+.verify-data {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+.verify-data div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.verify-data dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.verify-data dd {
+  margin: 0;
+}
+.mono {
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+}
+.small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.verify-result {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.verify-result.pass {
+  background: #22c55e1a;
+  border: 1px solid var(--good);
+}
+.verify-result.fail {
+  background: #ef44441a;
+  border: 1px solid var(--bad);
+}
+.verify-result h3 {
+  margin: 0 0 10px;
+}
+.verify-result.pass h3 {
+  color: var(--good);
+}
+.verify-result.fail h3 {
+  color: var(--bad);
+}
+.verify-error {
+  color: var(--bad);
+}
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.check .mark {
+  font-weight: 800;
+}
+.check.ok .mark {
+  color: var(--good);
+}
+.check.bad .mark {
+  color: var(--bad);
+}
+
+.layout {
+  display: grid;
+  /* minmax(0, 1fr) instead of 1fr: a bare 1fr is minmax(auto, 1fr) whose floor
+     is the column's min-content, which would let an oversized child (e.g. the
+     3D canvas) push the grid wider than the viewport. minmax(0, ...) lets the
+     column shrink to the available space regardless of child intrinsic size. */
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Round view */
+.round-view {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.state-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.state-banner .round-id {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+}
+.state-banner .winner {
+  margin-left: auto;
+  color: var(--warn);
+}
+.state-RACING .state-label {
+  color: var(--accent);
+}
+.state-SETTLED .state-label,
+.state-ARCHIVED .state-label {
+  color: var(--good);
+}
+.state-VOID .state-label {
+  color: var(--bad);
+}
+.race-canvas {
+  width: 100%;
+  height: auto;
+  background: linear-gradient(180deg, #0e1830, #0a1326);
+  border-radius: 8px;
+  display: block;
+}
+.race-3d-wrap {
+  position: relative;
+}
+/* Live standings panel over the top of the 3D scene (was empty black sky):
+   who is in which position at each moment, leader-first. */
+.standings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  /* Read right-to-left: 1st place on the right, last on the left. order[] is
+     leader-first, so row-reverse puts the leader's chip rightmost. */
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(40, 46, 58, 0.72);
+  backdrop-filter: blur(2px);
+  border-radius: 8px 8px 0 0;
+  pointer-events: none;
+}
+.standings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  line-height: 1;
+  color: #e2e8f0;
+}
+/* Podium: the leading trio is highlighted gold / silver / bronze. */
+.standings-chip.podium-gold {
+  background: rgba(250, 204, 21, 0.22);
+  box-shadow: 0 0 0 1px #facc15 inset;
+}
+.standings-chip.podium-silver {
+  background: rgba(203, 213, 225, 0.22);
+  box-shadow: 0 0 0 1px #cbd5e1 inset;
+}
+.standings-chip.podium-bronze {
+  background: rgba(205, 127, 50, 0.22);
+  box-shadow: 0 0 0 1px #cd7f32 inset;
+}
+.standings-rank {
+  color: var(--muted);
+  font-size: 10px;
+  min-width: 9px;
+  text-align: right;
+}
+.podium-gold .standings-rank,
+.podium-silver .standings-rank,
+.podium-bronze .standings-rank {
+  color: #f8fafc;
+  font-weight: 700;
+}
+/* SP9 #108 (Vlad msg 1295): standings + history chip = 3D-ball-shaped, not
+   a flat plate. Square dimensions + border-radius:50% clip the chip to a
+   circle; the swatch canvas already paints inside a disc with a sphere
+   highlight (flagTexture.ts::flagSwatch), so the border-radius is
+   belt-and-braces and the outer ring just gives the chip a crisp edge
+   against the panel background. */
+.standings-flag {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.standings-id {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* SP9 #110 (Vlad msg 1309 «КДЕ БЛЯД ТРЕК ???»): the fixed-460 canvas
+   was too short for the unified drum+track scene — the camera could only
+   frame the drum cluster and the actual racing track lived in the
+   off-camera black void below the dispense rail. Adaptive height grows
+   the canvas to consume most of the available viewport (up to 640 px
+   for absolute readability ceiling), with a 380 px floor so cramped
+   viewports still have a usable scene. Paired with the DRUM_FOCUS
+   camera pullback in cameraStateMachine.ts, this puts drum + dispenser
+   + start-lineup + first ~12 u of track descent into the same frame
+   during BETTING_CLOSED. */
+.race-3d {
+  width: 100%;
+  height: min(640px, calc(100vh - 280px));
+  min-height: 380px;
+  background: #0a0e14;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.race-3d canvas {
+  display: block;
+  /* Pin the canvas display size to its host. renderer.setSize(w, h, false)
+     sets only the drawing-buffer attributes (canvas.width = w * devicePixelRatio),
+     never the CSS size. Without this, on a display with devicePixelRatio > 1
+     (Windows at 125%/150% scaling) the canvas lays out at its inflated buffer
+     width, overflows the host, and the ResizeObserver feeds that back into
+     setSize — a runaway loop that blows the canvas up to the 2^25 px cap
+     (giant width + black scene). 100% keeps the buffer hi-DPI while the box
+     stays the host size. */
+  width: 100%;
+  height: 100%;
+}
+.race-3d-error {
+  width: 100%;
+  height: min(640px, calc(100vh - 280px));
+  min-height: 380px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0e14;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.fairness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+}
+/* SP9 #104 (Vlad msg 1262 — «пиши номер commit полностью без обрезания»):
+   the live commit/seed line used to truncate to 16 chars + ellipsis. Now
+   it renders the full 64-char hex, breaks across lines instead of
+   overflowing the column, and clicks copy the hash. Hover bumps the text
+   colour so the affordance is visible. */
+.fair-hex {
+  cursor: pointer;
+  word-break: break-all;
+  max-width: 100%;
+}
+.fair-hex:hover {
+  color: var(--text);
+}
+
+.col-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.col-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Markets */
+.markets {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.markets-hint {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 12px;
+}
+.market h3 {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.market-sub {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.selection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  transition: border-color 0.1s, background 0.1s;
+}
+.selection:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.selection:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.selection.pinned {
+  border-color: var(--accent);
+  background: #38bdf820;
+}
+.selection.locked {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(0.65);
+}
+.market.locked h3 {
+  opacity: 0.6;
+}
+.market-locked-hint {
+  color: var(--accent);
+  font-style: italic;
+}
+.selection .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+/* Bet chip identifier: marble number + flag swatch (matches Standings chip per
+   Vlad msg 1098). The flag swatch reuses Standings' flag-rectangle styling so
+   the bet selector reads as a 1:1 mini-version of the race-header chip. The id
+   takes its natural width so the swatch + odds always share the rest of the
+   row; .sel-odds (right-aligned, accent colour) anchors the right edge. */
+.selection .sel-id {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 9px;
+  text-align: right;
+  font-family: ui-monospace, monospace;
+}
+/* SP9 #108 (Vlad msg 1295): bet-chip swatch matches the standings/history
+   ball — square + circular clip, sphere paint comes from flagSwatch. Was
+   18×12 flat plate; now 14×14 ball so the bet row reads the same as the
+   header chip in History. */
+.selection .sel-flag {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  flex: none;
+}
+.selection .sel-name {
+  flex: 1;
+  font-family: ui-monospace, monospace;
+}
+.selection .sel-odds {
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+/* Bet slip */
+.betslip {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.betslip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.betslip-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  text-decoration: underline;
+}
+.betslip-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+.legs {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.leg {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--panel-2);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.leg.changed {
+  outline: 1px solid var(--warn);
+}
+.leg-market {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.leg-outcome {
+  font-family: ui-monospace, monospace;
+}
+.leg-odds {
+  font-weight: 700;
+  color: var(--accent);
+}
+.leg-odds .old-odds {
+  color: var(--muted);
+  text-decoration: line-through;
+  margin-right: 6px;
+  font-weight: 400;
+}
+.leg-x {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.stake-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.stake-row input {
+  width: 96px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  text-align: right;
+}
+.slip-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.slip-summary div {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.slip-summary strong {
+  color: var(--text);
+}
+.slip-msg {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.slip-msg.error {
+  color: var(--bad);
+}
+.slip-msg.placed {
+  color: var(--good);
+}
+.slip-msg.odds_changed {
+  color: var(--warn);
+}
+.submit {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--accent);
+  color: #06121f;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+.submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.submit.reconfirm {
+  background: var(--warn);
+}
+
+/* Placed bets (SP9 #70) — bets the player has already placed on the active
+   round, read-only across all states. */
+.placed-bets {
+  margin: 10px 0 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.placed-bets-title {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+.placed-bet-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.placed-bet {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-left: 3px solid var(--accent);
+}
+.placed-bet.status-won { border-left-color: var(--good); }
+.placed-bet.status-lost { border-left-color: var(--bad); opacity: 0.78; }
+.placed-bet.status-void { border-left-color: var(--muted); opacity: 0.78; }
+.placed-bet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.placed-bet-stake {
+  font-weight: 600;
+}
+.placed-bet-status {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.placed-bet-status.status-accepted { color: var(--accent); }
+.placed-bet-status.status-won { color: var(--good); }
+.placed-bet-status.status-lost { color: var(--bad); }
+/* SP9 #75: replaces the SP9 #70 monospace string layout with a flex row of
+   .sel-chip components (definitions further down). */
+.placed-bet-selections {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.placed-bet-result {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.result-payout { color: var(--good); }
+.result-loss { color: var(--bad); }
+.result-void { color: var(--muted); }
+.result-potential { color: var(--muted); }
+
+.betslip-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Wallet */
+.wallet {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.wallet-id label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wallet-id input {
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+.balances {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+}
+.bal {
+  flex: 1;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bal span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.bal strong {
+  font-size: 16px;
+}
+.bal.reserved strong {
+  color: var(--warn);
+}
+.topups {
+  display: flex;
+  gap: 8px;
+}
+.topups button {
+  flex: 1;
+  padding: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+}
+.topups button:hover {
+  border-color: var(--good);
+}
+.wallet-note {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+/* History */
+.history {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.history h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.history-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.bet-row {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.bet-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bet-sel {
+  font-family: ui-monospace, monospace;
+}
+.bet-meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.bet-meta .payout {
+  color: var(--good);
+  font-weight: 600;
+}
+.badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+.badge.accepted {
+  background: #38bdf833;
+  color: var(--accent);
+}
+.badge.won {
+  background: #22c55e33;
+  color: var(--good);
+}
+.badge.lost {
+  background: #ef444433;
+  color: var(--bad);
+}
+.badge.void {
+  background: #94a3b833;
+  color: var(--muted);
+}
+
+/* History — race results feed (SP9 #69, replaces the old bet list). */
+/* SP9 #110 (Vlad msg 1310 + annotated image with red arrow pointing at
+   the nested scrollbar): «высота должна позволять показывать все без
+   скролла». Dropped the `max-height: 320px; overflow-y: auto` cap so
+   all results render inline and the History card grows with its
+   content — no scrollbar inside the card. The page-level scroll picks
+   up the slack when history accumulates many rounds. */
+.result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* SP9 #79: row is now a column hosting (a) head with round-id + start-time
+   + finish-order chips, and (b) optional "your bets" strip when the bettor
+   had skin in this round. Old SP9 #69 layout was a single row; the head
+   wrapper preserves that look while making room for the bets strip below. */
+.result-row {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+/* SP9 #105 (Vlad msg 1269 with sketch): the History row is now two strips
+   stacked vertically — a commit header at the top, and a lighter-tinted
+   body containing time + finish order below. Replaces the SP9 #97.1
+   single-row head where commit/time competed with standings for the same
+   horizontal axis. The body's lighter surface mirrors Vlad's red-boxed
+   sketch and signals "this is the round outcome" distinct from "this is
+   the round identity". */
+.result-commit-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.result-body {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.result-round {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  /* SP9 #104 (Vlad msg 1262): full 64-char commit, click-to-copy. SP9 #105
+     (Vlad msg 1269): the hex now owns its own full-width strip so it can
+     wrap freely without crowding the standings — max-width dropped, font
+     bumped one step back up so the title reads first. */
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  word-break: break-all;
+  cursor: pointer;
+}
+.result-round:hover {
+  color: var(--text);
+}
+/* SP9 #79: race-start time chip — monospace tabular figures so the column
+   doesn't shuffle width as the digits change row to row.
+   SP9 #97.1: font-size 11 → 10, padding tightened; the commit prefix on the
+   line above is now the visual lead and the time stays secondary. */
+.result-time {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 1px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.result-podium {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.result-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.result-medal {
+  font-size: 14px;
+  line-height: 1;
+}
+.result-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid #00000033;
+}
+.result-code {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.result-id {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+}
+/* SP9 #73: full finish-order chips on a History row, reusing the in-race
+   Standings vocabulary. SP9 #77 (Vlad msg 1162 — «очередность должна быть
+   как в панеле 1 место самое правое»): mirror .standings — row-reverse so
+   rank 1 sits at the right edge, matching the live in-race overlay so the
+   reader sees the same winner-on-the-right vocabulary in both places.
+   wrap-reverse so the second wrapped row (ranks 5-8) appears BELOW ranks
+   1-4 visually rather than above. */
+.result-standings {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+/* SP9 #79: per-round bet outcomes strip under the finish-order row. Each
+   chip pairs a status badge with the selection chip (same vocabulary as
+   BetSlip's .sel-chip), the stake@odds, and a coloured net delta on
+   resolved bets. Wraps naturally on narrow widths. */
+.result-bets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.06);
+}
+.bethist-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11px;
+  line-height: 1;
+}
+.bethist-badge {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: 999px;
+}
+.bethist-badge.status-accepted {
+  background: #38bdf833;
+  color: var(--accent);
+}
+.bethist-badge.status-won {
+  background: #22c55e33;
+  color: var(--good);
+}
+.bethist-badge.status-lost {
+  background: #ef444433;
+  color: var(--bad);
+}
+.bethist-badge.status-void {
+  background: #94a3b833;
+  color: var(--muted);
+}
+.bethist-stake {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bethist-net {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bethist-net.status-won {
+  color: var(--good);
+}
+.bethist-net.status-lost {
+  color: var(--bad);
+}
+
+/* SP9 #75: selection chip used in placed-bet cards. Same vocabulary as the
+   Markets buttons (marble id + flag swatch) but compact and inline. */
+.sel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  line-height: 1;
+}
+.sel-chip-market {
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sel-chip-flag {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+}
+.sel-chip-id {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.sel-chip-outcome {
+  font-family: ui-monospace, monospace;
+  color: var(--text);
+}
+.sel-chip-sep {
+  color: var(--muted);
+  margin: 0 4px;
+  font-size: 11px;
+}

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Verify formatting
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "unformatted files:"; echo "$out"; exit 1; fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test (race detector, NOFMA)
+        # SP9 #147 (2026-05-27): use `make race`, not plain `go test -race`. The
+        # Makefile threads -gcflags=all=-d=fmahash=...1s (NOFMA) so CI compiles
+        # the sim package with the SAME op-set as production marbled (which is
+        # also NOFMA-locked via the Dockerfile) and as the wasm verifier (which
+        # has no FMA opcode at all). Plain go test -race happened to coincide on
+        # ubuntu-latest GOAMD64=v1 (no auto-FMA on amd64-v1), but if the runner
+        # ever bumps to v3 / SSE4.2+FMA3 the compiler would emit FMA and break
+        # the provably-fair gate. `make race` is the single source of truth.
+        run: make race
+
+      - name: Verify go.mod is tidy
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum

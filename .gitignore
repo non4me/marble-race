@@ -1,0 +1,36 @@
+# Go
+/bin/
+*.test
+*.out
+# compiled binaries (anchored to root so they don't match cmd/marbled/ source)
+/marbled
+/mr-replay
+# Node
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+# Generated WASM artifacts (rebuild with `npm run build:wasm`)
+web/public/sim.wasm
+web/public/wasm_exec.js
+# Env / local
+.env
+*.local
+# DB
+*.sqlite
+# Local work-in-progress: design mockups, ad-hoc screenshots, rollback baselines,
+# replay artefacts. These are scratch space generated while iterating with Vlad
+# over Telegram — none of it is project history that downstream contributors need,
+# and the screenshots alone run into the megabytes. Anything worth keeping
+# becomes a doc/spec/test fixture before getting checked in.
+.tmp/
+.tmp-verify/
+.verify/
+backups/
+tmp/
+node_modules/
+# Root-level scratch screenshots from old iterations (sp9-*, sp116-*). Real
+# project artefacts live in docs/ or testdata/.
+/sp[0-9]*-*.png
+/sp[0-9]*-*.jpeg
+# macOS
+.DS_Store

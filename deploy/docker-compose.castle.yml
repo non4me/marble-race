@@ -1,0 +1,288 @@
+# Castle deployment for marble-race, published at https://marbles.troyanenko.com
+# through the existing traefik-www reverse proxy (Cloudflare-proxied DNS via the
+# wildcard *.troyanenko.com record; no new DNS record needed).
+#
+# Deploy:
+#   ssh your-server "cd /opt/marble-race && \
+#     docker compose -f deploy/docker-compose.castle.yml up -d --build"
+#
+# The marbled service joins the external `web` network so traefik-www can route
+# to it. Postgres stays on the private default network only.
+#
+# Traefik label notes (see project/dashboard_traefik_labels.md — load-bearing):
+#   - traefik.docker.network=web          : route over the web network IP
+#   - tls.certresolver=cloudflare         : the only ACME resolver Castle defines
+#   - routers.*.priority=100              : beat the catch-all wildcard router
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: marble
+      POSTGRES_PASSWORD: marble
+      POSTGRES_DB: marble
+    volumes:
+      - marble-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marble -d marble"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # SP9 #103: marbled runs as distroless `nonroot` (uid 65532) but a freshly
+  # named docker volume is created root-owned, so the first write to the
+  # round log returned EACCES and the orchestrator fell back to NopRoundLog.
+  # This one-shot init service chowns the volume to nonroot:nonroot exactly
+  # once per recreate; marbled depends on its successful completion before
+  # starting, so persistence is guaranteed before the first round settles.
+  marbled-init:
+    image: busybox:1.36
+    command: chown -R 65532:65532 /var/lib/marbled
+    volumes:
+      - marble-rounds:/var/lib/marbled
+    restart: "no"
+
+  marbled:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: marbled:latest
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://marble:marble@postgres:5432/marble?sslmode=disable"
+      # 3D vertical course. An unregistered track falls back to oval@v1, so this
+      # is safe; flip back by removing these lines (or set VERSION=v1 for the
+      # short course). v4 (SP7) runs the procedural descent inside a glass
+      # containment tube with funnels + seesaws and a longer node chain, so
+      # marbles can't fly off the track and the race lasts >1 minute of jostling,
+      # collisions and lead changes. v3 (SP5/SP6) was the open procedural track;
+      # v2 was the static long-form descent. v4 settlement is bit-identical to the
+      # public wasm verifier (FMA disabled at build time — see deploy/Dockerfile).
+      MARBLE_TRACK: "vertical"
+      # v9 (SP9 #127, Vlad msg 1350 «убери выскакивающие стены — шары как
+      # будто упираются в воздух») = v8 with every PopBarrier dynamic
+      # stripped from the procedural course. The renderer in Race3D.tsx
+      # hid retracted barriers (h.mesh.visible = s.active), but the
+      # simulator still treated them as solid for the fraction of every
+      # cycle when up(t)==true; playback.ts also sampled `active`
+      # discretely between physics frames, so a brief up-window could
+      # deflect a marble while the mesh stayed invisible to the viewer —
+      # an "invisible wall" feel. v9 removes the dynamics so marbles
+      # coast over the floor that g.barrier() always laid down anyway,
+      # eliminating the visual bug at the source. Geometry, spawns,
+      # catch-up, floor, recovery — every other v8 behaviour is inherited
+      # unchanged (verticalV9 = verticalV8 then dynamics-minus-PopBarrier).
+      # v9 is registered separately with its own golden (vertical_v9.json);
+      # archived rounds at any prior version keep replaying from their
+      # seed — v8's golden is locked in too as of this deploy.
+      # v10 (SP9 #138, Vlad msgs 1447–1452 + 1455, 2026-05-25 «У всех шаров
+      # должны быть одинаковые стартовые возможности; трек должен быть
+      # широким в начале и плавно сужаться»): v10 prepends a 6-facet
+      # widening horn [19, 17, 15, 13, 11, 9] at the very top of the
+      # course (course_procedural.go::hornStart). Pre-v10 the first floor
+      # segment was drop() at pWidth=9 (walls ±4.5, bore R=5.3) but
+      # openingSpawnsCfg laid the lateral row at ±6 → outermost marble
+      # SURFACES at ±6.8 spawned outside the walls and inside the bore
+      # → sim's first frame reflected them inward while centred slots
+      # spawned cleanly → consistent lateral bias every race. The horn
+      # puts every slot inside its facet's walls and bore at t=0
+      # (TestVerticalV10SpawnInsideBore: worst wall margin 1.67u, worst
+      # bore margin 2.47u over 40 seeds × 8 slots). RNG-free, so all v5
+      # floor + v6 catch-up + v7 doubled-floor/recovery + v8 Fisher-Yates
+      # symStaggerSpawns + v9 stripPopBarriers behaviours pass through
+      # unchanged. Render side: buildStartPlaza removed — the v10 horn
+      # IS the start plaza now (Vlad 1452 «Стартовый подиум должен быть
+      # уже над треком»); the ceremonial chess flags moved to outboard
+      # gateway poles and FLUTTER per frame (Vlad 1455 «флаги должны
+      # смотреть в другую сторону и развиваться»).
+      # v11 (SP9 #140 + #141, Vlad msgs 1463+1464, 2026-05-25):
+      #   1463 «убери все препятствия с трека - вернемся к ним позже когда
+      #         будут утверждены все шахматные фигуры и ты будет утвержден
+      #         дизайн скамейки»
+      #   1464 «сужение должно быть ПЛАВНЫМ а не зубчатая стенка за которую
+      #         сразу на старте ударяются и тормозят боковые шары»
+      # Two changes vs v10, both sim-authoritative:
+      #   (1) smoothHornStart() replaces hornStart(): same start/end widths
+      #       (19→9) and same total length pFacet*6, but subdivided into
+      #       pV11HornSegments=15 micro-facets with linearly interpolated
+      #       widths. Inner-wall step per seam is 5/N = 0.333u — well under
+      #       marble radius pV4Radius=0.8 — so the marble surface stays in
+      #       contact with BOTH facets across the seam (continuous roll, not
+      #       v10's ~1u perpendicular slam that braked outer marbles). N=15
+      #       not 40: resolveStatic is O(B×C) per substep with no broadphase,
+      #       and N=40 doubled per-sim cost (Contained 211s/40 ≈ 5.3s/seed
+      #       vs v10's ~2.55s/seed; Duration breached 10m test timeout). At
+      #       N=15 the step is still 42% of marble radius — wide safety
+      #       margin — at ~1.5× v10 cost. Task #143 tracks the broadphase
+      #       work that would let later versions push N higher cheaply.
+      #   (2) Action palette is obstacle-free: only {turn, straight, funnel}.
+      #       Bumpers, mines, barriers, platforms, and seesaws are all
+      #       dropped from v10's palette. Pre-finish funnel and finish basin
+      #       stay (they're track shape, not obstacles). PopBarriers, already
+      #       stripped in v9/v10 via stripPopBarriers, stay stripped.
+      # Both changes alter colliders + centerline, so every seed produces a
+      # different Finish/Checkpoint outcome from v10 — v11 has its own
+      # golden (testdata/golden3d/vertical_v11.json). v10's archived rounds
+      # keep replaying byte-for-byte from their revealed seed+commit;
+      # nothing about this entry touches v10.
+      # v12 (SP9 #145, Vlad msg 1475, 2026-05-25 — top-down screenshot of v11
+      # in production showed residual wall fins):
+      #   1475 «зубцы остались. В чем проблема сделать одну сплошную стену
+      #         под нужным углом?»
+      # Single change vs v11, sim-authoritative:
+      #   solidHornStart() replaces smoothHornStart(): ONE wide floor box +
+      #   TWO TILTED wall boxes per side, NO tube wrapper over the horn span.
+      #   Box collider's Axes field accepts any orthonormal basis, so a
+      #   single Box per wall is rotated by the horn's convergence angle to
+      #   form a perfectly smooth tilted plane on the marble's side — zero
+      #   seams, zero visible fins. The N-stepped pattern in hornStart() and
+      #   smoothHornStart() was inertia from addFloorOver(), not a geometric
+      #   necessity. Floor is at the wider end's width (19u) for the full
+      #   horn length; its 5u protrusion past each wall at the front is
+      #   unreachable by marbles. The drop() that follows immediately calls
+      #   addFloorOver, which (since enableTube was set) appends a tube
+      #   starting at the horn end and extending inward by tubeSeamPad=1u —
+      #   so the continuous bore picks up at the horn→drop boundary, the
+      #   marble flows out of the horn straight into the drop tube, and the
+      #   v11→v12 change is localised to a 21u stretch of open-bore
+      #   containment.
+      # Collider count: horn 3 (v11: 60, v10: 24). Per-sim Monte Carlo cost
+      # ≈ 0.9× v11 (verified: Contained sweep 142s vs v11's 154s over 40
+      # seeds; Duration sweep TBD). Centerline through the horn is now a
+      # single straight segment (v11: 15 vertices) — the bore audit and
+      # gate progress still evaluate against polylines, and the audit
+      # allowlist gets a v12 entry alongside v10/v11 at the same threshold
+      # (10.3 + slack), since the outer-wall lateral is unchanged at ±9.5.
+      # Same obstacle-free middle-run palette as v11, so the only change
+      # driving a NEW golden is the horn geometry. v11's archived rounds
+      # keep replaying byte-for-byte from their revealed seed+commit;
+      # nothing about this entry touches v11. When chess obstacles and
+      # bench-pedestal scenery are individually approved, they get
+      # introduced behind v13/v14/… — never by mutating v12.
+      # v14 (2026-05-29): v13 + the cross-track "connector" chess-piece obstacle
+      # (Vlad msg 1994/1999) — one guaranteed connector after the opening drop
+      # plus seed-placed ones in the middle run. New dynamic collider + longer
+      # action palette → its own golden (vertical_v14.json, regenerated on
+      # linux/amd64; native==wasm verified 3/3). v13's archived rounds keep
+      # replaying byte-for-byte; nothing here touches v13. Fairness verified:
+      # 120-seed Duration sweep min=31.3s, p99=81.4s, 0 stalls; Contained worst
+      # 6.53 of 11.80 limit.
+      # Earlier versions (history): v11 = v10 + smoothHornStart (N=15) +
+      # obstacle-free palette; v10 = v9 + 6-facet widening horn (SP9 #138,
+      # lateral-edge-kick fairness fix); v9 = v8 minus PopBarrier dynamics;
+      # v8 = v7 + Fisher-Yates along-offset permutation (SP9 #102); v7 = v6
+      # + doubled floor at 10·sinθ + 2s soft-recovery ramp; v6 = v5 +
+      # trailer catch-up; v5 = v4 + min roll-speed floor at 5·sinθ; v4 =
+      # tubed procedural descent with funnels + seesaws + glass
+      # containment; v3 = open procedural track; v2 = static long-form
+      # descent.
+      # v15 (2026-05-31): v14's exact layout + realistic-racing physics (Vlad
+      # msgs 2329/2330/2331/2347) — a per-course terminal-velocity Drag (1.0) caps
+      # top speed and a raised MinRollSpeed floor (16, was 10) keeps the pack
+      # tight, so the field runs as a DENSE group like real marble races and the
+      # lead changes when the leader hits the connector obstacle and a rival
+      # passes, instead of a mid-track breakaway. Measured over 60 seeds: leader
+      # breakaway 22%→3.5% of track, mid-race pack spread 27%→9%, lead changes
+      # preserved (~5/race), virtual race length unchanged (~65s — the raised
+      # floor offsets the drag). Drag/floor use only +−*/ → native==wasm; v1–v14
+      # goldens byte-identical (Drag=0 path). Its own golden (vertical_v15.json,
+      # regenerated on linux/amd64; native==wasm verified). v14's archived rounds
+      # keep replaying byte-for-byte; nothing here touches v14.
+      MARBLE_VERSION: "v15"
+      # RACING window. v7's doubled floor compresses the band hard: over 120
+      # seeds min=42.7 s, p10=52.9 s, p50=59.8 s, p90=64.4 s, p99=67.3 s,
+      # max=68.5 s — v7 finished faster than v6 on 118/120 seeds, mean -17 s.
+      # Playback is linear-fill (speed = descent/window), so the 100 s window
+      # now plays the median race at ~0.60x and the slowest at ~0.69x — every
+      # marble's motion looks deliberate and the recovery ramp is clearly
+      # visible (the 2 s in course time spans ~3.3 s on screen). Mid-race
+      # joins sync via race_elapsed_ms regardless of this value. If the
+      # slow-motion feel ever needs trimming, drop this toward ~70 s to play
+      # the max race at ~1.0x — but Vlad's #58 message only asked for the
+      # physics change, so the window stays at 100 s until he says otherwise.
+      MARBLE_RACING_SEC: "100"
+      # Monte-Carlo odds pricing fans across cores before BETTING_OPEN (never
+      # inside the betting window). On Castle's shared box this burst once tripped
+      # a load alert, so N is sized to match the accepted v3 burst load. v4 sims
+      # are 13.4x heavier than v3 (2.37 s vs 0.177 s each — the tube ~doubles the
+      # collider count and the track runs ~2.5x longer), which set N=20 to hold
+      # the burst at v3's ~16.7 s wall baseline. v5 sims are 1.17x heavier than v4
+      # (the +3 nodes lengthen the track; measured 1.709 vs 1.464 s/sim same box),
+      # so N drops 20 → 17 to keep the burst at the same accepted baseline. Odds
+      # are cosmetic demo priors only; provably-fair settlement is independent.
+      MARBLE_ODDS_N: "17"
+      # Vlad msg 1764 → 1807/1813: BETTING_CLOSED now covers the full
+      # castle-gate release sequence: gate swing-open (1.5 s) + 8 marbles
+      # emerging through the open gate one-by-one (lead-in 2.35 s, then
+      # 7 × 1.15 s stagger to the last release = 10.4 s + ≈ 1.6 s traversal
+      # for the last marble) + 3 s post-settle pause before RACING begins
+      # ≈ 15 s. The drum is hidden (msg 1811); the spinning lottery
+      # visualisation is replaced by marbles rolling out of the open castle
+      # gates. Client constants live in web/src/race/drumScene.ts; defaults
+      # live in internal/round/scheduler.go.
+      MARBLE_BETTING_CLOSED_SEC: "15"
+      # SP9 #106 (Vlad msg 1293 «сократить демонстрацию финального подиума»)
+      # → SP9 #106.1 (Vlad msg 1299/1300 «где подиум? вернее трек», same day):
+      # the first cut at SETTLE=1 + BETWEEN=1 was over-aggressive — at one
+      # /api/state poll cycle, the podium reveal blew past before the eye
+      # could read it, which is what triggered Vlad's «где подиум?». The ask
+      # was «сократить» (shorten), not «убрать» (remove). Re-tuned to
+      # SP9 #115 (Vlad msg 1332 — «начинай следующий цикл через 15 секунд
+      # после того как последний шар достиг финиша»): RACING now ends at the
+      # actual last-finish moment (per-round dwell from outcome.Timeline; see
+      # orchestrator.go RacingDwellOverride), so SETTLE + BETWEEN + priors
+      # MC-sim time is the entire post-last-finish gap. On Castle CPU
+      # ConditionedPriors takes ~8 s for N=17, so SETTLE(5) + BETWEEN(2) +
+      # priors(~8) ≈ 15 s total — the target. SP9 #115b (task #121) will
+      # pipeline the priors precomputation into SETTLED so the total drops
+      # to env-only (SETTLE+BETWEEN) and we can raise SETTLE for a longer
+      # podium watch without exceeding 15 s.
+      # Vlad msg 2327 (2026-05-31 — «увеличь время демонстрации финальной сцены
+      # на 5 секунд»): SETTLE 5→10 so the finished podium holds 5 s longer
+      # before BETWEEN→next round. Display-only (the SETTLED hold), no fairness
+      # impact; priors MC-sim overlaps this window so the extra dwell is free.
+      MARBLE_SETTLE_SEC: "10"
+      MARBLE_BETWEEN_SEC: "2"
+      # SP9 #103 (Vlad msg 1260 «шар провалился под трек», commit
+      # ef93b13e59732…): the orchestrator appends one JSON record per
+      # settled round to this path so any player complaint can be replayed
+      # via `mr-replay -log <path> -commit <hex>` byte-for-byte. Before
+      # this, round metadata (seed, descriptor, commit) lived in memory
+      # only — a container restart erased the audit trail, and Vlad's
+      # tunneling-image commit was unreproducible. The marble-rounds
+      # volume below provides the persistence. At ~30 rounds/hour the
+      # file grows ~300 KB/day; no rotation needed at this scale.
+      MARBLE_ROUND_LOG: "/var/lib/marbled/rounds.jsonl"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # SP9 #103: wait for the volume chown before opening the round log.
+      # Without this, marbled could race the init service and still hit
+      # EACCES on the first round.
+      marbled-init:
+        condition: service_completed_successfully
+    networks:
+      - default
+      - web
+    volumes:
+      - marble-rounds:/var/lib/marbled
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: web
+      traefik.http.routers.marbles.rule: "Host(`marbles.troyanenko.com`)"
+      traefik.http.routers.marbles.entrypoints: websecure
+      traefik.http.routers.marbles.tls.certresolver: cloudflare
+      traefik.http.routers.marbles.priority: "100"
+      traefik.http.services.marbles.loadbalancer.server.port: "8080"
+
+volumes:
+  marble-pg:
+  # SP9 #103: append-only round-log volume. Survives container recreates
+  # (e.g. every `compose up -d` on rebuild), so once a round settles its
+  # seed+commit live on disk forever.
+  marble-rounds:
+
+networks:
+  web:
+    external: true
